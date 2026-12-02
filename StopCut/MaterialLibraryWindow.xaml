@@ -32,6 +32,7 @@
                 <DataGridTextColumn Header="Kerf" Binding="{Binding Kerf}" Width="70" />
                 <DataGridTextColumn Header="End trim" Binding="{Binding TrimCut}" Width="80" />
                 <DataGridTextColumn Header="Keep leftovers from" Binding="{Binding MinLeftover}" Width="140" />
+                <DataGridCheckBoxColumn Header="Can stack" Binding="{Binding CanStack, UpdateSourceTrigger=PropertyChanged}" Width="80" />
                 <DataGridTextColumn Header="Cut lines" Binding="{Binding Cuts.Count, Mode=OneWay}" Width="70" IsReadOnly="True" />
             </DataGrid.Columns>
         </DataGrid>

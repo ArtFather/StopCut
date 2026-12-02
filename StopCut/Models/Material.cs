@@ -39,5 +39,9 @@ public sealed class Material : ObservableObject
     /// <summary>Remainders at least this long are kept as leftovers; shorter ones are scrap.</summary>
     public double MinLeftover { get => _minLeftover; set => Set(ref _minLeftover, value); }
 
+    private bool _canStack = true;
+    /// <summary>Whether two sticks of this material may be stacked and cut together.</summary>
+    public bool CanStack { get => _canStack; set => Set(ref _canStack, value); }
+
     public ObservableCollection<CutItem> Cuts { get; set; } = new();
 }

@@ -1060,7 +1060,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         foreach (var material in materials)
         {
             var result = CutPlanner.Plan(material, Leftovers.Where(l => l.MaterialId == material.Id), InSelectedJob,
-                StackSameSize);
+                StackSameSize && material.CanStack);
             unplaced.AddRange(result.Unplaced);
             foreach (var bar in result.Bars)
             {
