@@ -82,6 +82,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _jobsFolder = data.JobsFolder;
         _spacerMinPartMm = data.SpacerMinPartMm;
         _stackSameSize = data.StackSameSize;
+        _confirmLeftovers = data.ConfirmLeftovers;
         _spacerLengthMm = data.SpacerLengthMm;
         _importedJobFiles = data.ImportedJobFiles;
         if (Serial.MoveCommandTemplate is "{pos}" or "mg{pos}")
@@ -413,6 +414,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Cut same-size parts in pairs from two stacked sticks. Applies when the plan is built.</summary>
     public bool StackSameSize { get => _stackSameSize; set { if (Set(ref _stackSameSize, value)) Save(); } }
+    private bool _confirmLeftovers;
+
+    /// <summary>Pop up each new leftover and wait for the operator to confirm it before the next cut.</summary>
+    public bool ConfirmLeftovers { get => _confirmLeftovers; set { if (Set(ref _confirmLeftovers, value)) Save(); } }
+
     public string[] Ports { get => _ports; private set => Set(ref _ports, value); }
     public string LogText => _log.ToString();
 
@@ -1372,6 +1378,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             NewLeftoverText = tags.Count > 1
                 ? $"Mark the {tags.Count} leftovers from stick {bar.Number}: {remaining:0.###} {UnitLabel} each, {material.Name}"
                 : $"Mark the leftover from stick {bar.Number}: {remaining:0.###} {UnitLabel}, {material.Name}";
+            if (ConfirmLeftovers)
+            {
+                // Modal: the next cut is not selected or sent until the operator confirms.
+                Save();
+                LeftoverPopup.Show(NewLeftoverTag, NewLeftoverText);
+            }
         }
     }
 
@@ -1564,7 +1576,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             {
                 Materials = Materials.ToList(), Leftovers = Leftovers.ToList(), Recuts = Recuts.ToList(), Serial = Serial, Units = Units,
                 JobsFolder = JobsFolder, ImportedJobFiles = _importedJobFiles,
-                SpacerMinPartMm = SpacerMinPartMm, SpacerLengthMm = SpacerLengthMm, StackSameSize = StackSameSize,
+                SpacerMinPartMm = SpacerMinPartMm, SpacerLengthMm = SpacerLengthMm, StackSameSize = StackSameSize, ConfirmLeftovers = ConfirmLeftovers,
             });
         }
         catch (Exception ex)

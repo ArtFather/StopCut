@@ -52,6 +52,9 @@ Data is saved to `%AppData%\StopCut\data.json` (data from older versions in `%Ap
 - **Planning**: "Plan material" plans the selected material; "Plan whole job" plans every material of the job, one
   after another, with sticks numbered through the whole plan. "Next material" jumps to the first cut of the next
   material and leaves the rest of the current one in the plan.
+- **Leftover popup**: Settings > "Confirm each leftover in a popup". When ticked, every time a cut leaves a
+  leftover a popup shows its ID and length, and the next cut is not selected or sent until the operator presses
+  "Confirm - leftover marked".
 - **Stacking**: tick "Stack 2 sticks for same-size parts" on the Cutting tab and build the plan. Only materials ticked "Can stack" in the Material library are stacked (new materials are ticked by default); the others are planned one stick at a time. Parts needed two or more
   times are planned in pairs on two new sticks stacked on top of each other, so one cut makes two parts (the plan's
   Pcs column shows 2 and NOW CUTTING says "STACK 2 NEW STICKS"). An odd part left over is planned as usual, and a

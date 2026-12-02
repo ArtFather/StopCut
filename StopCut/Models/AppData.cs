@@ -22,6 +22,9 @@ public sealed class AppData
     /// <summary>Plan pairs of same-size parts on two stacked sticks, cut together.</summary>
     public bool StackSameSize { get; set; }
 
+    /// <summary>Show a popup the operator must confirm each time a leftover is saved.</summary>
+    public bool ConfirmLeftovers { get; set; }
+
     /// <summary>Length of that spacer block (mm); the stop moves out by this much for those parts.</summary>
     public double SpacerLengthMm { get; set; } = 300;
 

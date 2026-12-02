@@ -27,6 +27,8 @@
                 <MenuItem Header="_Material library..." Click="Library_Click" />
                 <MenuItem Header="_Jobs folder..." Click="JobsFolder_Click" />
                 <MenuItem Header="_Update from jobs folder" Command="{Binding UpdateFromJobsFolderCommand}" />
+                <MenuItem Header="Confirm each _leftover in a popup" IsCheckable="True"
+                          IsChecked="{Binding ConfirmLeftovers}" />
                 <Separator />
                 <MenuItem Header="TigerStop _connection..." Click="Connection_Click" />
                 <MenuItem Header="_Terminal..." Click="Terminal_Click" />
