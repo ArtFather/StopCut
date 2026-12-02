@@ -15,7 +15,8 @@ public sealed class PlanResult
 /// Assigns the remaining parts of a cut list to bars. Leftovers of the material are used first,
 /// then new stock, placing longest parts first into the bar with the least room that still fits.
 /// With <c>stack</c>, pairs of same-size parts are cut from two sticks stacked on top of each
-/// other (one cut makes both parts): two leftovers of similar length first, then two new sticks.
+/// other (one cut makes both parts): two leftovers of similar length first, then a leftover on top
+/// of a new stick, then two new sticks.
 /// A part left without a pair is planned as usual.
 /// </summary>
 public static class CutPlanner
@@ -64,8 +65,9 @@ public static class CutPlanner
             var stackedIds = stackedBars.SelectMany(b => new[] { b.LeftoverId, b.LeftoverId2 }).ToHashSet();
             singleLeftovers.RemoveAll(l => stackedIds.Contains(l.Id));
 
-            // A pair that still fits on the single leftovers is cut there one at a time, rather than
-            // opening two new sticks; otherwise it goes on two new stacked sticks.
+            // A pair that doesn't fit on the stacked leftovers goes, in order of preference: one at a time
+            // on the single leftovers; on a stacked stick that still has room; stacked as an unused
+            // leftover on top of one new stick; on two new stacked sticks.
             var room = singleLeftovers.Select(l => l.Length - material.TrimCut).ToList();
             foreach (var pair in deferred)
             {
@@ -75,14 +77,36 @@ public static class CutPlanner
                     room = trial;
                     continue;
                 }
-                var bar = stackedBars.Where(b => b.LeftoverId is null && b.Remaining >= pair.Length).MinBy(b => b.Remaining);
+                var bar = stackedBars.Where(b => b.Remaining >= pair.Length).MinBy(b => b.Remaining);
                 if (bar is null)
                 {
-                    bar = new PlannedBar
+                    var fresh = Enumerable.Range(0, singleLeftovers.Count)
+                        .Where(i => room[i] >= singleLeftovers[i].Length - material.TrimCut && room[i] >= pair.Length)
+                        .OrderByDescending(i => singleLeftovers[i].Length)
+                        .Select(i => (int?)i)
+                        .FirstOrDefault();
+                    if (fresh is int i)
                     {
-                        Material = material, Stack = 2, Source = "2 new sticks, stacked",
-                        StartLength = material.StockLength, Remaining = usableStock,
-                    };
+                        var l = singleLeftovers[i];
+                        bar = new PlannedBar
+                        {
+                            Material = material, Stack = 2,
+                            Source = $"Stack leftover {l.Tag} ({l.Length:0.###}) + new stick",
+                            LeftoverId = l.Id, LeftoverTag = l.Tag, StartLength = l.Length,
+                            StartLength2 = material.StockLength,
+                            Remaining = Math.Min(l.Length, material.StockLength) - material.TrimCut,
+                        };
+                        singleLeftovers.RemoveAt(i);
+                        room.RemoveAt(i);
+                    }
+                    else
+                    {
+                        bar = new PlannedBar
+                        {
+                            Material = material, Stack = 2, Source = "2 new sticks, stacked",
+                            StartLength = material.StockLength, Remaining = usableStock,
+                        };
+                    }
                     stackedBars.Add(bar);
                 }
                 Place(bar, pair, material);

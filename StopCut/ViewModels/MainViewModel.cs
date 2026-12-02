@@ -389,6 +389,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         StickIsLeftover = bar.LeftoverId is not null;
         StickToUse = SelectedCut is not { Status: CutStatus.Pending } ? ""
             : bar.LeftoverId2 is not null ? $"STACK LEFTOVERS {bar.LeftoverTag} + {bar.LeftoverTag2}"
+            : bar.Stack > 1 && bar.LeftoverId is not null ? $"STACK LEFTOVER {bar.LeftoverTag} + NEW STICK"
             : StickIsLeftover ? $"USE LEFTOVER {(bar.LeftoverTag.Length > 0 ? bar.LeftoverTag : bar.Source)}"
             : bar.Stack > 1 ? $"STACK {bar.Stack} NEW STICKS"
             : "NEW STICK";
@@ -1081,8 +1082,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             }
         }
 
-        var newSticks = bars.Where(b => b.LeftoverId is null).Sum(b => b.Stack);
         var leftoversUsed = bars.Count(b => b.LeftoverId is not null) + bars.Count(b => b.LeftoverId2 is not null);
+        var newSticks = bars.Sum(b => b.Stack) - leftoversUsed;
         var stackedCuts = Plan.Count(c => c.Pieces > 1);
         var what = materials.Count == 1 ? materials[0].Name : $"{materials.Count} materials";
         var spaced = Plan.Count(c => c.Spacer > 0);
@@ -1364,7 +1365,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var lengths = new List<string>();
         for (var i = 0; i < bar.Stack; i++)
         {
-            var start = i == 1 && bar.LeftoverId2 is not null ? bar.StartLength2 : bar.StartLength;
+            var start = i == 1 && bar.StartLength2 > 0 ? bar.StartLength2 : bar.StartLength;
             var remaining = Math.Round(start - used, 3);
             if (remaining <= 0 || remaining < material.MinLeftover) continue;
             var tag = NextLeftoverTag(material);

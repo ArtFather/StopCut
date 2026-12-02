@@ -18,7 +18,7 @@ public sealed class PlannedBar
     /// <summary>The leftover's ID (e.g. "A3") when this stick is a leftover.</summary>
     public string LeftoverTag { get; set; } = "";
     public double StartLength { get; set; }
-    /// <summary>The second leftover when two leftovers are stacked (StartLength is the shorter one).</summary>
+    /// <summary>The second stacked stick: another leftover, or (StartLength2 only) a new stick under a leftover. StartLength is the shorter one.</summary>
     public Guid? LeftoverId2 { get; set; }
     public string LeftoverTag2 { get; set; } = "";
     public double StartLength2 { get; set; }
