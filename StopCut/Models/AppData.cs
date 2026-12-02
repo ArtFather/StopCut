@@ -19,6 +19,9 @@ public sealed class AppData
     /// <summary>Parts shorter than this (mm) are cut with a spacer block between the stop and the material.</summary>
     public double SpacerMinPartMm { get; set; } = 100;
 
+    /// <summary>Plan pairs of same-size parts on two stacked sticks, cut together.</summary>
+    public bool StackSameSize { get; set; }
+
     /// <summary>Length of that spacer block (mm); the stop moves out by this much for those parts.</summary>
     public double SpacerLengthMm { get; set; } = 300;
 

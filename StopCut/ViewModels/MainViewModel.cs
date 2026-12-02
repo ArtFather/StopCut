@@ -81,6 +81,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _units = data.Units;
         _jobsFolder = data.JobsFolder;
         _spacerMinPartMm = data.SpacerMinPartMm;
+        _stackSameSize = data.StackSameSize;
         _spacerLengthMm = data.SpacerLengthMm;
         _importedJobFiles = data.ImportedJobFiles;
         if (Serial.MoveCommandTemplate is "{pos}" or "mg{pos}")
@@ -333,7 +334,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             if (!Set(ref _selectedCut, value)) return;
             UpdateStick();
             if (value is { Status: CutStatus.Pending })
-                ShowNowCutting(value.Length, $"{value.Label}   (stick {value.BarNumber})");
+                ShowNowCutting(value.Length, value.Pieces > 1
+                    ? $"{value.Label}   (stick {value.BarNumber}, x{value.Pieces} stacked)"
+                    : $"{value.Label}   (stick {value.BarNumber})");
         }
     }
 
@@ -385,6 +388,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         StickIsLeftover = bar.LeftoverId is not null;
         StickToUse = SelectedCut is not { Status: CutStatus.Pending } ? ""
             : StickIsLeftover ? $"USE LEFTOVER {(bar.LeftoverTag.Length > 0 ? bar.LeftoverTag : bar.Source)}"
+            : bar.Stack > 1 ? $"STACK {bar.Stack} NEW STICKS"
             : "NEW STICK";
         var sticks = Plan.Select(c => c.Bar).Distinct().Count();
         CurrentStickTitle = $"Stick {bar.Number} of {sticks} ({m.Name}): {bar.Source}, {bar.StartLength:0.###} {UnitLabel}" +
@@ -404,6 +408,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string ConnectionStatus { get => _connectionStatus; private set => Set(ref _connectionStatus, value); }
     public bool IsConnected { get => _isConnected; private set => Set(ref _isConnected, value); }
     public bool AutoSendNext { get => _autoSendNext; set => Set(ref _autoSendNext, value); }
+
+    private bool _stackSameSize;
+
+    /// <summary>Cut same-size parts in pairs from two stacked sticks. Applies when the plan is built.</summary>
+    public bool StackSameSize { get => _stackSameSize; set { if (Set(ref _stackSameSize, value)) Save(); } }
     public string[] Ports { get => _ports; private set => Set(ref _ports, value); }
     public string LogText => _log.ToString();
 
@@ -1050,7 +1059,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var unplaced = new List<CutItem>();
         foreach (var material in materials)
         {
-            var result = CutPlanner.Plan(material, Leftovers.Where(l => l.MaterialId == material.Id), InSelectedJob);
+            var result = CutPlanner.Plan(material, Leftovers.Where(l => l.MaterialId == material.Id), InSelectedJob,
+                StackSameSize);
             unplaced.AddRange(result.Unplaced);
             foreach (var bar in result.Bars)
             {
@@ -1064,11 +1074,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             }
         }
 
-        var newBars = bars.Count(b => b.LeftoverId is null);
+        var newSticks = bars.Where(b => b.LeftoverId is null).Sum(b => b.Stack);
+        var leftoversUsed = bars.Count(b => b.LeftoverId is not null);
+        var stackedCuts = Plan.Count(c => c.Pieces > 1);
         var what = materials.Count == 1 ? materials[0].Name : $"{materials.Count} materials";
         var spaced = Plan.Count(c => c.Spacer > 0);
-        PlanSummary = $"{SelectedJob} / {what}: {Plan.Count} cuts on {bars.Count} sticks " +
-                      $"({newBars} new stock, {bars.Count - newBars} leftovers)." +
+        PlanSummary = $"{SelectedJob} / {what}: {Plan.Count} cuts on {newSticks + leftoversUsed} sticks " +
+                      $"({newSticks} new stock, {leftoversUsed} leftovers)." +
+                      (stackedCuts > 0 ? $" {stackedCuts} cuts are stacked (2 parts per cut)." : "") +
                       (spaced > 0 ? $" {spaced} short cuts need the {SpacerLengthMm:0.#} mm spacer." : "");
 
         if (unplaced.Count > 0)
@@ -1119,6 +1132,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         // A bad part used up its material either way; it just doesn't count toward the quantity.
         if (bad.Status == CutStatus.Done) bad.Item.Done = Math.Max(0, bad.Item.Done - 1);
+        else bad.Item.Done += bad.Pieces - 1; // on a stacked cut the other part came out fine
         bad.Status = CutStatus.Done;
         bad.Note = "Bad - recut";
         var recut = PlanExtraCut(bad.Item, bad.Bar.Material, "Recut", bad.Bar);
@@ -1164,9 +1178,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         var length = item.Length;
         var bars = Plan.Select(c => c.Bar).Distinct().ToList();
-        var bar = preferred is { Finished: false } && preferred.Material == material && preferred.Remaining >= length
+        // A single part can't go on a stacked stick: the cut would go through both.
+        var bar = preferred is { Finished: false, Stack: 1 } && preferred.Material == material && preferred.Remaining >= length
             ? preferred
-            : bars.Where(b => !b.Finished && b.Material == material && b.Remaining >= length).MinBy(b => b.Remaining);
+            : bars.Where(b => !b.Finished && b.Stack == 1 && b.Material == material && b.Remaining >= length).MinBy(b => b.Remaining);
         if (bar is null)
         {
             var inPlan = bars.Select(b => b.LeftoverId).ToHashSet();
@@ -1249,9 +1264,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         if (SelectedCut is not { } cut) return;
         cut.Status = CutStatus.Done;
-        cut.Item.Done++;
+        cut.Item.Done += cut.Pieces;
         LastCutSize = $"{cut.Length:0.###} {UnitLabel}";
-        LastCutLabel = cut.Label;
+        LastCutLabel = cut.Pieces > 1 ? $"{cut.Label} (x{cut.Pieces})" : cut.Label;
         if (Plan.All(c => c.Status != CutStatus.Pending))
         {
             NowCuttingSize = "-";
@@ -1337,18 +1352,26 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var remaining = bar.StartLength - material.TrimCut - done.Sum(c => c.Length + material.Kerf);
         if (remaining > 0 && remaining >= material.MinLeftover)
         {
-            var tag = NextLeftoverTag(material);
-            Leftovers.Add(new Leftover
+            // A stacked stick leaves one leftover per stacked piece, each with its own ID.
+            var tags = new List<string>();
+            for (var i = 0; i < bar.Stack; i++)
             {
-                Tag = tag,
-                MaterialId = material.Id,
-                MaterialName = material.Name,
-                Length = Math.Round(remaining, 3),
-                Note = $"From stick {bar.Number}",
-            });
-            AppendLog($"Leftover {tag} saved: {material.Name} {remaining:0.###}");
-            NewLeftoverTag = tag;
-            NewLeftoverText = $"Mark the leftover from stick {bar.Number}: {remaining:0.###} {UnitLabel}, {material.Name}";
+                var tag = NextLeftoverTag(material);
+                Leftovers.Add(new Leftover
+                {
+                    Tag = tag,
+                    MaterialId = material.Id,
+                    MaterialName = material.Name,
+                    Length = Math.Round(remaining, 3),
+                    Note = $"From stick {bar.Number}",
+                });
+                AppendLog($"Leftover {tag} saved: {material.Name} {remaining:0.###}");
+                tags.Add(tag);
+            }
+            NewLeftoverTag = string.Join(" + ", tags);
+            NewLeftoverText = tags.Count > 1
+                ? $"Mark the {tags.Count} leftovers from stick {bar.Number}: {remaining:0.###} {UnitLabel} each, {material.Name}"
+                : $"Mark the leftover from stick {bar.Number}: {remaining:0.###} {UnitLabel}, {material.Name}";
         }
     }
 
@@ -1541,7 +1564,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             {
                 Materials = Materials.ToList(), Leftovers = Leftovers.ToList(), Recuts = Recuts.ToList(), Serial = Serial, Units = Units,
                 JobsFolder = JobsFolder, ImportedJobFiles = _importedJobFiles,
-                SpacerMinPartMm = SpacerMinPartMm, SpacerLengthMm = SpacerLengthMm,
+                SpacerMinPartMm = SpacerMinPartMm, SpacerLengthMm = SpacerLengthMm, StackSameSize = StackSameSize,
             });
         }
         catch (Exception ex)

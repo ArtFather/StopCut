@@ -10,6 +10,9 @@ public sealed class PlannedBar
 {
     public int Number { get; set; }
     public Material Material { get; set; } = null!;
+
+    /// <summary>How many sticks are stacked and cut together (1 normally, 2 when stacked).</summary>
+    public int Stack { get; set; } = 1;
     public string Source { get; set; } = "";
     public Guid? LeftoverId { get; set; }
     /// <summary>The leftover's ID (e.g. "A3") when this stick is a leftover.</summary>
@@ -39,6 +42,9 @@ public sealed class PlannedCut : ObservableObject
     public double StopPosition => Length + Spacer;
 
     public string MaterialName => Bar.Material.Name;
+
+    /// <summary>Parts one cut makes: 2 when the stick is stacked.</summary>
+    public int Pieces => Bar.Stack;
     public string SpacerNote { get; set; } = "";
     public bool NeedsSpacer => Spacer > 0;
 

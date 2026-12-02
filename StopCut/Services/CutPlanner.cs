@@ -14,15 +14,50 @@ public sealed class PlanResult
 /// <summary>
 /// Assigns the remaining parts of a cut list to bars. Leftovers of the material are used first,
 /// then new stock, placing longest parts first into the bar with the least room that still fits.
+/// With <c>stack</c>, pairs of same-size parts are cut from two new sticks stacked on top of each
+/// other (one cut makes both parts); a part left without a pair is planned as usual.
 /// </summary>
 public static class CutPlanner
 {
-    public static PlanResult Plan(Material material, IEnumerable<Leftover> leftovers, Func<CutItem, bool>? include = null)
+    public static PlanResult Plan(Material material, IEnumerable<Leftover> leftovers, Func<CutItem, bool>? include = null,
+        bool stack = false)
     {
         var result = new PlanResult();
-        var pieces = material.Cuts
-            .Where(c => c.Length > 0 && (include?.Invoke(c) ?? true))
-            .SelectMany(c => Enumerable.Repeat(c, Math.Max(0, c.Quantity - c.Done)))
+        var items = material.Cuts.Where(c => c.Length > 0 && (include?.Invoke(c) ?? true)).ToList();
+        var usableStock = material.StockLength - material.TrimCut;
+
+        var stackedBars = new List<PlannedBar>();
+        if (stack)
+        {
+            var pairs = items
+                .SelectMany(c => Enumerable.Repeat(c, Math.Max(0, c.Quantity - c.Done) / 2))
+                .Where(c => c.Length <= usableStock)
+                .OrderByDescending(c => c.Length);
+            foreach (var pair in pairs)
+            {
+                var bar = stackedBars.Where(b => b.Remaining >= pair.Length).MinBy(b => b.Remaining);
+                if (bar is null)
+                {
+                    bar = new PlannedBar
+                    {
+                        Material = material, Stack = 2, Source = "2 new sticks, stacked",
+                        StartLength = material.StockLength, Remaining = usableStock,
+                    };
+                    stackedBars.Add(bar);
+                }
+                bar.Cuts.Add(new PlannedCut(bar, pair));
+                bar.Remaining = Math.Max(0, bar.Remaining - pair.Length - material.Kerf);
+            }
+        }
+
+        // Parts not covered by a stacked pair.
+        var pieces = items
+            .SelectMany(c =>
+            {
+                var left = Math.Max(0, c.Quantity - c.Done);
+                var stacked = stackedBars.Sum(b => b.Cuts.Count(p => p.Item == c)) * 2;
+                return Enumerable.Repeat(c, left - stacked);
+            })
             .OrderByDescending(c => c.Length)
             .ToList();
 
@@ -39,7 +74,6 @@ public static class CutPlanner
             })
             .ToList();
 
-        var usableStock = material.StockLength - material.TrimCut;
         foreach (var piece in pieces)
         {
             var bar = bars.Where(b => b.Remaining >= piece.Length).MinBy(b => b.Remaining);
@@ -58,7 +92,7 @@ public static class CutPlanner
         }
 
         var number = 1;
-        foreach (var bar in bars.Where(b => b.Cuts.Count > 0))
+        foreach (var bar in stackedBars.Concat(bars.Where(b => b.Cuts.Count > 0)))
         {
             bar.Number = number++;
             result.Bars.Add(bar);

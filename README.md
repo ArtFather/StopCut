@@ -52,6 +52,10 @@ Data is saved to `%AppData%\StopCut\data.json` (data from older versions in `%Ap
 - **Planning**: "Plan material" plans the selected material; "Plan whole job" plans every material of the job, one
   after another, with sticks numbered through the whole plan. "Next material" jumps to the first cut of the next
   material and leaves the rest of the current one in the plan.
+- **Stacking**: tick "Stack 2 sticks for same-size parts" on the Cutting tab and build the plan. Parts needed two or more
+  times are planned in pairs on two new sticks stacked on top of each other, so one cut makes two parts (the plan's
+  Pcs column shows 2 and NOW CUTTING says "STACK 2 NEW STICKS"). An odd part left over is planned as usual, and a
+  stacked stick leaves two leftovers, each with its own ID.
 - **Recut on the fly**: "Recut" (Cutting tab) marks the selected part as bad and puts a new cut of it first in the
   plan, on the stick in use if it fits, else another planned stick, a free leftover or new stock. "Extra part on the
   fly" adds a one-off part (length and quantity) to the job and cuts it next. Both are logged on the Recuts tab.

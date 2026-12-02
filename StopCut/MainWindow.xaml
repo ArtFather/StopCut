@@ -296,6 +296,9 @@
                         <Button Content="Plan whole job" Command="{Binding BuildJobPlanCommand}" ToolTip="Plan every material of the selected job" />
                         <CheckBox Content="Send next position automatically" IsChecked="{Binding AutoSendNext}"
                                   VerticalAlignment="Center" Margin="12,0,0,0" />
+                        <CheckBox Content="Stack 2 sticks for same-size parts" IsChecked="{Binding StackSameSize}"
+                                  VerticalAlignment="Center" Margin="12,0,0,0"
+                                  ToolTip="Pairs of the same part are cut together from two stacked sticks. Build the plan again after changing this." />
                     </StackPanel>
                     <TextBlock DockPanel.Dock="Top" Text="{Binding PlanSummary}" Margin="0,8" TextWrapping="Wrap" />
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
@@ -347,6 +350,7 @@
                             <DataGridTextColumn Header="From" Binding="{Binding Source}" Width="160" />
                             <DataGridTextColumn Header="Part / label" Binding="{Binding Label}" Width="*" />
                             <DataGridTextColumn Header="Length" Binding="{Binding Length}" Width="120" />
+                            <DataGridTextColumn Header="Pcs" Binding="{Binding Pieces}" Width="50" />
                             <DataGridTextColumn Header="Spacer" Binding="{Binding SpacerNote}" Width="170" FontWeight="Bold" Foreground="#C62828" />
                             <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="100" />
                             <DataGridTextColumn Header="Note" Binding="{Binding Note}" Width="110" FontWeight="Bold" />
