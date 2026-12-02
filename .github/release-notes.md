@@ -13,3 +13,5 @@ StopCut is a Windows app for running a TigerStop saw stop from cut lists.
 - Connects to the TigerStop amp over RS-232 (a COM port)
 
 StopCut is an independent product and is not affiliated with, sponsored, or endorsed by TigerStop, LLC. Use it at your own risk: see the license agreement shown the first time the app starts.
+
+Signed release builds: see the [Code signing policy](https://github.com/artfather/stopcut#code-signing-policy).
