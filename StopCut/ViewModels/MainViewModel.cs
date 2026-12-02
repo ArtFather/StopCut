@@ -388,6 +388,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         CurrentStick = new StickDrawing($"Stick {bar.Number}", bar.StartLength, m.TrimCut, m.Kerf, m.MinLeftover, pieces, UnitLabel);
         StickIsLeftover = bar.LeftoverId is not null;
         StickToUse = SelectedCut is not { Status: CutStatus.Pending } ? ""
+            : bar.LeftoverId2 is not null ? $"STACK LEFTOVERS {bar.LeftoverTag} + {bar.LeftoverTag2}"
             : StickIsLeftover ? $"USE LEFTOVER {(bar.LeftoverTag.Length > 0 ? bar.LeftoverTag : bar.Source)}"
             : bar.Stack > 1 ? $"STACK {bar.Stack} NEW STICKS"
             : "NEW STICK";
@@ -1081,7 +1082,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
 
         var newSticks = bars.Where(b => b.LeftoverId is null).Sum(b => b.Stack);
-        var leftoversUsed = bars.Count(b => b.LeftoverId is not null);
+        var leftoversUsed = bars.Count(b => b.LeftoverId is not null) + bars.Count(b => b.LeftoverId2 is not null);
         var stackedCuts = Plan.Count(c => c.Pieces > 1);
         var what = materials.Count == 1 ? materials[0].Name : $"{materials.Count} materials";
         var spaced = Plan.Count(c => c.Spacer > 0);
@@ -1190,7 +1191,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             : bars.Where(b => !b.Finished && b.Stack == 1 && b.Material == material && b.Remaining >= length).MinBy(b => b.Remaining);
         if (bar is null)
         {
-            var inPlan = bars.Select(b => b.LeftoverId).ToHashSet();
+            var inPlan = bars.SelectMany(b => new[] { b.LeftoverId, b.LeftoverId2 }).ToHashSet();
             var leftover = Leftovers
                 .Where(l => l.MaterialId == material.Id && !inPlan.Contains(l.Id) && l.Length - material.TrimCut >= length)
                 .MinBy(l => l.Length);
@@ -1352,38 +1353,46 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var done = bar.Cuts.Where(c => c.Status == CutStatus.Done).ToList();
         if (done.Count == 0) return;
 
-        if (bar.LeftoverId is Guid id && Leftovers.FirstOrDefault(l => l.Id == id) is { } source)
-            Leftovers.Remove(source);
+        foreach (var usedId in new[] { bar.LeftoverId, bar.LeftoverId2 })
+            if (usedId is Guid id && Leftovers.FirstOrDefault(l => l.Id == id) is { } source)
+                Leftovers.Remove(source);
 
-        var remaining = bar.StartLength - material.TrimCut - done.Sum(c => c.Length + material.Kerf);
-        if (remaining > 0 && remaining >= material.MinLeftover)
+        // A stacked stick leaves one leftover per stacked piece, each with its own ID. Two stacked
+        // leftovers can differ in length, so each gets its own remainder.
+        var used = material.TrimCut + done.Sum(c => c.Length + material.Kerf);
+        var tags = new List<string>();
+        var lengths = new List<string>();
+        for (var i = 0; i < bar.Stack; i++)
         {
-            // A stacked stick leaves one leftover per stacked piece, each with its own ID.
-            var tags = new List<string>();
-            for (var i = 0; i < bar.Stack; i++)
+            var start = i == 1 && bar.LeftoverId2 is not null ? bar.StartLength2 : bar.StartLength;
+            var remaining = Math.Round(start - used, 3);
+            if (remaining <= 0 || remaining < material.MinLeftover) continue;
+            var tag = NextLeftoverTag(material);
+            Leftovers.Add(new Leftover
             {
-                var tag = NextLeftoverTag(material);
-                Leftovers.Add(new Leftover
-                {
-                    Tag = tag,
-                    MaterialId = material.Id,
-                    MaterialName = material.Name,
-                    Length = Math.Round(remaining, 3),
-                    Note = $"From stick {bar.Number}",
-                });
-                AppendLog($"Leftover {tag} saved: {material.Name} {remaining:0.###}");
-                tags.Add(tag);
-            }
-            NewLeftoverTag = string.Join(" + ", tags);
-            NewLeftoverText = tags.Count > 1
-                ? $"Mark the {tags.Count} leftovers from stick {bar.Number}: {remaining:0.###} {UnitLabel} each, {material.Name}"
-                : $"Mark the leftover from stick {bar.Number}: {remaining:0.###} {UnitLabel}, {material.Name}";
-            if (ConfirmLeftovers)
-            {
-                // Modal: the next cut is not selected or sent until the operator confirms.
-                Save();
-                LeftoverPopup.Show(NewLeftoverTag, NewLeftoverText);
-            }
+                Tag = tag,
+                MaterialId = material.Id,
+                MaterialName = material.Name,
+                Length = remaining,
+                Note = $"From stick {bar.Number}",
+            });
+            AppendLog($"Leftover {tag} saved: {material.Name} {remaining:0.###}");
+            tags.Add(tag);
+            lengths.Add($"{remaining:0.###}");
+        }
+        if (tags.Count == 0) return;
+
+        NewLeftoverTag = string.Join(" + ", tags);
+        NewLeftoverText = tags.Count == 1
+            ? $"Mark the leftover from stick {bar.Number}: {lengths[0]} {UnitLabel}, {material.Name}"
+            : lengths.Distinct().Count() == 1
+                ? $"Mark the {tags.Count} leftovers from stick {bar.Number}: {lengths[0]} {UnitLabel} each, {material.Name}"
+                : $"Mark the {tags.Count} leftovers from stick {bar.Number}: {string.Join(" and ", lengths)} {UnitLabel}, {material.Name}";
+        if (ConfirmLeftovers)
+        {
+            // Modal: the next cut is not selected or sent until the operator confirms.
+            Save();
+            LeftoverPopup.Show(NewLeftoverTag, NewLeftoverText);
         }
     }
 

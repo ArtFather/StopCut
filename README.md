@@ -56,8 +56,10 @@ Data is saved to `%AppData%\StopCut\data.json` (data from older versions in `%Ap
   leftover a popup shows its ID and length, and the next cut is not selected or sent until the operator presses
   "Confirm - leftover marked".
 - **Stacking**: tick "Stack 2 sticks for same-size parts" on the Cutting tab and build the plan. Only materials ticked "Can stack" in the Material library are stacked (new materials are ticked by default); the others are planned one stick at a time. Parts needed two or more
-  times are planned in pairs on two new sticks stacked on top of each other, so one cut makes two parts (the plan's
-  Pcs column shows 2 and NOW CUTTING says "STACK 2 NEW STICKS"). An odd part left over is planned as usual, and a
+  times are planned in pairs on two sticks stacked on top of each other, so one cut makes two parts (the plan's
+  Pcs column shows 2). Two leftovers of similar length are stacked first (NOW CUTTING says "STACK LEFTOVERS C2 + C3"),
+  then two new sticks ("STACK 2 NEW STICKS"). A pair that fits on the remaining single leftovers is cut there instead
+  of opening new sticks. An odd part left over is planned as usual, and a
   stacked stick leaves two leftovers, each with its own ID.
 - **Recut on the fly**: "Recut" (Cutting tab) marks the selected part as bad and puts a new cut of it first in the
   plan, on the stick in use if it fits, else another planned stick, a free leftover or new stock. "Extra part on the
