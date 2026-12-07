@@ -9,6 +9,9 @@
     <RootNamespace>StopCut</RootNamespace>
     <AssemblyName>StopCut</AssemblyName>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <Product>StopCut</Product>
+    <AssemblyTitle>StopCut</AssemblyTitle>
+    <Version Condition="'$(Version)' == ''">0.0.0</Version>
   </PropertyGroup>
 
   <ItemGroup>

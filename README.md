@@ -116,6 +116,26 @@ StopCut/
   MainWindow.xaml
 ```
 
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+Release builds of StopCut.exe are built from this repository by the [Release workflow](.github/workflows/release.yml)
+on GitHub Actions, and each release is signed only after it is approved by hand.
+
+Team roles:
+
+- Committers and reviewers: [ArtFather](https://github.com/ArtFather)
+- Approvers: [ArtFather](https://github.com/ArtFather)
+
+Every change from someone outside the team (a pull request) is reviewed by a committer before it is merged.
+
+### Privacy
+
+This program will not transfer any information to other networked systems unless specifically requested by the
+user or the person installing or operating it. StopCut talks only to the TigerStop amp over a local serial (COM)
+port and keeps its data in files on your computer.
+
 ## License
 
 [MIT](LICENSE), plus the [End User License Agreement and Terms of Use](EULA.md) for using the app with machinery.
